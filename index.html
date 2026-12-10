@@ -263,12 +263,30 @@ const initials=n=>(String(n).trim()[0]||'?').toUpperCase();
 // ===== son =====
 let ac=null,lastSnd=0;
 function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
-function snd(vol,freq,len){if(!P.sound||!ac)return;const t=ac.currentTime;if(t-lastSnd<0.012)return;lastSnd=t;
+function snd(vol,freq,len){if(!P.sound||!ac)return;const t=ac.currentTime;
  const n=Math.floor(ac.sampleRate*len),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
  s.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=2;g.gain.value=Math.min(1,vol);s.connect(f).connect(g).connect(ac.destination);s.start(t)}
-
+// briques sonores synthétisées (aucun fichier audio)
+function tone(f0,f1,dur,vol,type,at){const t=ac.currentTime+(at||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';
+ o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur+.02)}
+function noise(dur,vol,ft,fq,q,at){const t=ac.currentTime+(at||0),n=Math.max(1,Math.floor(ac.sampleRate*dur)),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,4);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();
+ s.buffer=b;f.type=ft;f.frequency.value=fq;f.Q.value=q||1;g.gain.value=vol;s.connect(f).connect(g).connect(ac.destination);s.start(t)}
+let lastHit=0;
+const SFX={
+ // pichenette : claquement sec de l'ongle sur le palet
+ flick(p){if(!P.sound||!ac)return;const v=.35+.5*p;noise(.018,v,'highpass',2600,.7);tone(2400,1500,.035,v*.5,'triangle');tone(900,500,.05,v*.25)},
+ // palet contre pion : « clac » de bois/plastique dur, deux modes de résonance
+ clack(sp){if(!P.sound||!ac)return;const t=ac.currentTime;if(t-lastHit<.025)return;lastHit=t;const v=Math.min(.9,sp/170);if(v<.03)return;
+  const f=1700+Math.random()*350;tone(f,f*.92,.07,v*.55,'sine');tone(f*1.71,f*1.6,.045,v*.3,'sine');noise(.012,v*.6,'bandpass',4200,1.2)},
+ // contre la bande : choc mat
+ wall(sp){if(!P.sound||!ac)return;const v=Math.min(.8,sp/220);if(v<.04)return;tone(210,95,.11,v*.7,'sine');noise(.03,v*.35,'lowpass',900,.8)},
+ // dans le trou : chute + petit roulement dans le filet
+ pocket(){if(!P.sound||!ac)return;tone(150,70,.18,.7,'sine');noise(.05,.35,'lowpass',600,.7);for(let k=0;k<3;k++)noise(.012,.18-.05*k,'bandpass',1800-200*k,2,.09+k*.055)}
+};
 // ===== dessin des palets =====
 const rng=E.rng;
 function circ(g,x,y,r){g.beginPath();g.arc(x,y,r,0,7)}
@@ -348,48 +366,49 @@ function trace(p,d,depth,out){const R=S.r;let tw=Infinity;
 const blocked=()=>E.blocked(pieces);
 // ===== main qui donne la pichenette (dessin original, vectoriel) =====
 let flick=null;
-function drawHand(x,y,ang,gap,ext,alpha){
- // Main droite vue de dessus. +x = direction du tir, le bout de l'index arrive en x=0.
- ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(ang);ctx.translate(-S.r-gap,0);ctx.scale(1.1,1.1);
- const SK={hi:'#ffe2cc',mid:'#f1c19c',lo:'#cf9472',dk:'#a8694c',line:'rgba(120,60,35,.35)'};
- // segment arrondi ombré comme un cylindre
- const cap=(x1,y1,x2,y2,w,c)=>{const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1,nx=-dy/l*w/2,ny=dx/l*w/2;
-  const g=ctx.createLinearGradient(x1+nx,y1+ny,x1-nx,y1-ny);g.addColorStop(0,c?c[0]:SK.lo);g.addColorStop(.35,c?c[1]:SK.hi);g.addColorStop(.7,c?c[2]:SK.mid);g.addColorStop(1,c?c[3]:SK.dk);
-  ctx.strokeStyle=g;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
- const nail=(tx,ty,a,w)=>{ctx.save();ctx.translate(tx,ty);ctx.rotate(a);const g=ctx.createLinearGradient(0,-w/2,0,w/2);g.addColorStop(0,'#fff3ec');g.addColorStop(1,'#e9b9a6');
-  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(-w*.45,0,w*.5,w*.36,0,0,7);ctx.fill();ctx.strokeStyle='rgba(150,80,60,.35)';ctx.lineWidth=.06;ctx.stroke();
-  ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(-w*.5,-w*.12,w*.22,w*.08,0,0,7);ctx.fill();ctx.restore()};
- // ombre portée douce
- ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14*dpr;ctx.shadowOffsetY=4*dpr;ctx.fillStyle='rgba(0,0,0,.25)';
- ctx.beginPath();ctx.ellipse(-12,1.6,9.5,5.2,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(-26,1.8,9,3.8,0,0,7);ctx.fill();ctx.restore();
- // avant-bras et poignet
- cap(-40,2,-16,1.6,7.4);
- // dos de la main
- ctx.save();const bg=ctx.createLinearGradient(0,-3.6,0,6.4);bg.addColorStop(0,SK.lo);bg.addColorStop(.3,SK.hi);bg.addColorStop(.75,SK.mid);bg.addColorStop(1,SK.dk);
- ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(-16.5,-2.2);ctx.bezierCurveTo(-12,-3.6,-7,-3.4,-4.6,-2.2);ctx.lineTo(-4.4,5.6);ctx.bezierCurveTo(-7.5,6.8,-12.5,6.4,-16.5,5.2);ctx.closePath();ctx.fill();
- ctx.strokeStyle=SK.line;ctx.lineWidth=.08;ctx.stroke();
- // tendons légers
- ctx.strokeStyle='rgba(255,240,230,.35)';ctx.lineWidth=.22;for(const t of[-1.2,1,3.1]){ctx.beginPath();ctx.moveTo(-14.5,t*.6+1);ctx.quadraticCurveTo(-9,t+.2,-5.2,t*1.05);ctx.stroke()}
- ctx.restore();
- // doigts repliés (majeur, annulaire, auriculaire) : phalanges vues de dessus
- const fing=[[1.9,2.1],[3.8,1.95],[5.5,1.7]];
- for(const[fy,w]of fing){cap(-5.2,fy,-2.6,fy+.1,w);ctx.strokeStyle=SK.line;ctx.lineWidth=.07;ctx.beginPath();ctx.moveTo(-3.6,fy-w*.42);ctx.lineTo(-3.6,fy+w*.42);ctx.stroke()}
- // jointures
- for(const[fy]of fing.concat([[0]])){const g=ctx.createRadialGradient(-5.1,fy-.3,.1,-5.1,fy,1.1);g.addColorStop(0,'rgba(255,245,235,.7)');g.addColorStop(1,'rgba(255,245,235,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(-5.1,fy,1.1,0,7);ctx.fill()}
- // index : replié (ext 0) puis détendu (ext 1)
- const tip=-2.4+ext*2.4;
- if(ext<.15){cap(-5.2,0,-2.6,0,2.15);nail(-2.2,0,0,1.5)}
- else{cap(-5.2,0,tip-.2,0,2.1);ctx.strokeStyle=SK.line;ctx.lineWidth=.07;for(const k of[.36,.7]){const xx=-5.2+(tip+5.2)*k;ctx.beginPath();ctx.moveTo(xx,-.85);ctx.lineTo(xx,.85);ctx.stroke()}nail(tip+.25,0,0,1.5)}
- // pouce : vient du bord gauche, sa pulpe retient l'ongle de l'index tant qu'il est chargé
- const th=ext<.5?{x:-2.4,y:-1.1}:{x:-5.4,y:-3.3};
- cap(-14,-2.6,-8.5,-3.6,2.6);cap(-8.5,-3.6,th.x,th.y,2.3);nail(th.x+.15,th.y,Math.atan2(th.y+3.6,th.x+8.5),1.6);
+// Main de profil (geste de la pichenette). +x = direction du tir, y<0 = « au-dessus ».
+// Le majeur, replié et retenu par le pouce (anneau), se déplie jusqu'au palet.
+const FL0=[55,150,232],FL1=[29.9,29.9,29.9],FLL=[4,2.9,2.3];
+function drawHand(x,y,ang,gap,ext,alpha,press){
+ ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(ang);ctx.translate(-S.r-gap,0);ctx.scale(.62,.62);
+ const SK={hi:'#ffe3cd',mid:'#efbe98',lo:'#d29674',dk:'#a5684b',ln:'rgba(115,58,34,.38)'};
+ const shade=(x1,y1,x2,y2)=>{const g=ctx.createLinearGradient(x1,y1,x2,y2);g.addColorStop(0,SK.hi);g.addColorStop(.45,SK.mid);g.addColorStop(1,SK.dk);return g};
+ const seg=(x1,y1,x2,y2,w)=>{const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1,nx=dy/l*w/2,ny=-dx/l*w/2;
+  ctx.strokeStyle=shade(x1+nx,y1+ny,x1-nx,y1-ny);ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+ const knuck=(x1,y1,a,w)=>{ctx.strokeStyle=SK.ln;ctx.lineWidth=.09;const nx=Math.sin(a)*w*.35,ny=-Math.cos(a)*w*.35;ctx.beginPath();ctx.moveTo(x1+nx,y1+ny);ctx.lineTo(x1+nx*.2,y1+ny*.2);ctx.stroke()};
+ const nail=(tx,ty,a,w,side)=>{ctx.save();ctx.translate(tx,ty);ctx.rotate(a);const g=ctx.createLinearGradient(0,-w,0,0);g.addColorStop(0,'#fff6f0');g.addColorStop(1,'#e9b8a2');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(-w*.55,side*w*.28,w*.6,w*.24,0,0,7);ctx.fill();ctx.strokeStyle='rgba(150,80,60,.4)';ctx.lineWidth=.05;ctx.stroke();ctx.restore()};
+ // ombre sur le plateau
+ ctx.save();ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=16*dpr;ctx.shadowOffsetY=5*dpr;ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(-14,1.5,13,3.4,0,0,7);ctx.fill();ctx.restore();
+ // manchette blanche et poignet
+ ctx.fillStyle=shade(0,-9,0,2);ctx.beginPath();ctx.moveTo(-30,-7.2);ctx.bezierCurveTo(-26,-8,-22,-8,-19.5,-7.2);ctx.lineTo(-17.5,.6);ctx.bezierCurveTo(-21,1.6,-25,1.8,-30,1.4);ctx.closePath();ctx.fill();
+ const cuff=ctx.createLinearGradient(0,-9,0,3);cuff.addColorStop(0,'#ffffff');cuff.addColorStop(.6,'#e9edf2');cuff.addColorStop(1,'#b9c1cc');
+ ctx.fillStyle=cuff;ctx.beginPath();ctx.roundRect(-38,-9.2,10,11.4,2.4);ctx.fill();ctx.strokeStyle='rgba(90,100,115,.4)';ctx.lineWidth=.1;ctx.stroke();
+ // annulaire et auriculaire relevés en arrière-plan
+ seg(-10.5,-8.6,-7.4,-12.6,2.2);seg(-7.4,-12.6,-5.2,-14.8,1.9);nail(-5.2,-14.8,Math.atan2(-2.2,2.2),1.5,-1);
+ seg(-12.6,-8.2,-10.6,-11.8,2);seg(-10.6,-11.8,-9.2,-13.6,1.7);
+ // dos de la main / paume (profil)
+ ctx.fillStyle=shade(0,-9.5,0,1.5);ctx.beginPath();ctx.moveTo(-20,-7.4);ctx.bezierCurveTo(-16,-9.4,-11,-9.6,-7.6,-8.6);ctx.bezierCurveTo(-6.2,-7.6,-6.1,-5.2,-7,-3.8);
+ ctx.bezierCurveTo(-9,-1.2,-12.5,.6,-17.6,.8);ctx.closePath();ctx.fill();ctx.strokeStyle=SK.ln;ctx.lineWidth=.08;ctx.stroke();
+ ctx.strokeStyle='rgba(255,244,236,.45)';ctx.lineWidth=.25;ctx.beginPath();ctx.moveTo(-18,-6.6);ctx.quadraticCurveTo(-13,-8.6,-8.4,-8);ctx.stroke();
+ // index tendu vers l'avant, au-dessus
+ seg(-8.2,-7.6,-3.6,-8.3,2.5);seg(-3.6,-8.3,-.4,-8.5,2.25);seg(-.4,-8.5,1.8,-8.4,2);knuck(-3.6,-8.3,0,2.5);knuck(-.4,-8.5,0,2.25);nail(1.8,-8.4,0,1.6,-1);
+ // majeur : de replié à tendu
+ const e=Math.max(0,Math.min(1,ext));let px=-8,py=-4.6,a=0;const pts=[[px,py]];
+ for(let k=0;k<3;k++){a=(FL0[k]+(FL1[k]-FL0[k])*e)*Math.PI/180;px+=Math.cos(a)*FLL[k];py+=Math.sin(a)*FLL[k];pts.push([px,py])}
+ const W=[2.35,2.1,1.9];for(let k=0;k<3;k++)seg(pts[k][0],pts[k][1],pts[k+1][0],pts[k+1][1],W[k]);
+ knuck(pts[1][0],pts[1][1],Math.atan2(pts[2][1]-pts[1][1],pts[2][0]-pts[1][0]),2.1);knuck(pts[2][0],pts[2][1],a,1.9);
+ nail(pts[3][0],pts[3][1],a,1.5,-1);
+ // pouce : appuie sur l'ongle du majeur tant qu'il est chargé, puis se relâche
+ const tl=e<.08?{x:pts[3][0]+.4+press*.25,y:pts[3][1]+.9}:{x:-9.6,y:1.2};
+ seg(-17,-.6,-12.6,.9,2.8);seg(-12.6,.9,tl.x,tl.y,2.4);nail(tl.x,tl.y,Math.atan2(tl.y-.9,tl.x+12.6),1.6,-1);
  ctx.restore()}
 function draw(){
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);if(!G)return;
  if(boardImg)ctx.drawImage(boardImg,0,0);
  const fl=G.flip?-1:1;ctx.setTransform(fl*dpr*sc,0,0,fl*dpr*sc,dpr*W/2,dpr*W/2);
  for(const p of pieces)if(p.on&&p!==S)drawPiece(p);
- if(!S.on){if(flick){const k=(performance.now()-flick.t)/260;if(k>=1)flick=null;else drawHand(flick.x,flick.y,flick.a,0,1,.95*(1-k))}return}
+ if(!S.on){drawFlick();return}
  if((G.phase==='aim'||G.phase==='ai')&&!editMode){const bad=blocked(),t=performance.now()/400;circ(ctx,S.x,S.y,S.r+.5+Math.sin(t)*.15);ctx.strokeStyle=bad?'rgba(208,33,58,.95)':'rgba(255,255,255,.75)';ctx.lineWidth=.22;ctx.stroke()}
  if(aim&&aim.pow>0){const d=aim.d,pw=aim.pow,lv=aim.ai?(G.vs==='net'?4:1):visLvl();
   if(!aim.ai){ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=.3;ctx.beginPath();ctx.moveTo(S.x,S.y);ctx.lineTo(aim.fx,aim.fy);ctx.stroke()}
@@ -403,11 +422,23 @@ function draw(){
      if(lv===4){const nx=sg.hit.x-sg.b.x,ny=sg.hit.y-sg.b.y,l=Math.hypot(nx,ny);L2({x:sg.hit.x,y:sg.hit.y},{x:sg.hit.x+nx/l*14,y:sg.hit.y+ny/l*14},'#ffd23a',.48)}}}}
   ctx.setLineDash([]);ctx.strokeStyle=`hsl(${120-120*pw} 85% 50%)`;ctx.lineWidth=.6;ctx.beginPath();ctx.arc(S.x,S.y,S.r+1.1,-Math.PI/2,-Math.PI/2+pw*Math.PI*2);ctx.stroke()}
  drawPiece(S);
- if(aim&&aim.pow>0&&aim.d&&!editMode)drawHand(S.x,S.y,Math.atan2(aim.d.y,aim.d.x),.35+aim.pow*3.2,0,.95);
- if(flick){const k=(performance.now()-flick.t)/260;if(k>=1)flick=null;else{const e=Math.min(1,k/.35);drawHand(flick.x,flick.y,flick.a,(.35+flick.p*3.2)*(1-e),e,k<.6?.95:.95*(1-(k-.6)/.4))}}}
+ if(aim&&aim.pow>0&&aim.d&&!editMode&&!flick)drawHand(S.x,S.y,Math.atan2(aim.d.y,aim.d.x),.6+aim.pow*3,0,1,0);
+ drawFlick()}
 
+// Pichenette en 3 temps : armer (0–380 ms), détendre le doigt (380–620 ms), le palet part au contact, la main reste puis s'efface.
+const FT={arm:380,rel:620,hold:1050,end:1350};
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function drawFlick(){if(!flick)return;const t=performance.now()-flick.t;if(t>=FT.end){flick=null;return}
+ const g0=.6+flick.p*3;let gap,ext,al=1,press=0;
+ if(t<FT.arm){const k=ease(t/FT.arm);gap=g0+k*1.2;ext=0;press=k}
+ else if(t<FT.rel){const k=(t-FT.arm)/(FT.rel-FT.arm),q=1-Math.pow(1-k,3);gap=(g0+1.2)*(1-q);ext=q}
+ else{gap=0;ext=1;if(t>FT.hold)al=1-(t-FT.hold)/(FT.end-FT.hold)}
+ drawHand(flick.x,flick.y,flick.a,gap,ext,al,press);
+ // traits de vitesse pendant la détente
+ if(t>FT.arm&&t<FT.rel+120){ctx.save();ctx.translate(flick.x,flick.y);ctx.rotate(flick.a);ctx.strokeStyle=`rgba(255,255,255,${.7*(1-Math.min(1,(t-FT.arm)/(FT.rel+120-FT.arm)))})`;ctx.lineWidth=.22;ctx.lineCap='round';
+  for(const o of[-1.6,0,1.6]){ctx.beginPath();ctx.moveTo(-S.r-4.5,o);ctx.lineTo(-S.r-1.2,o*.6);ctx.stroke()}ctx.restore()}}
 // ===== boucle : pas fixe de 1/600 s, indépendant de l'écran =====
-function sounds(){for(const e of evBuf){if(e.k==='pocket'){pocketIdx.push(e.i);snd(.7,320,.12)}else if(e.k==='wall')snd(e.s/200,900,.05);else snd(e.s/150,2400,.03)}evBuf.length=0}
+function sounds(){for(const e of evBuf){if(e.k==='pocket'){pocketIdx.push(e.i);SFX.pocket()}else if(e.k==='wall')SFX.wall(e.s);else SFX.clack(e.s)}evBuf.length=0}
 let last=performance.now();
 function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;
  if(G&&G.phase==='move'){acc+=dt;let n=0,moving=true;
@@ -460,11 +491,12 @@ function fireShot(shot,remote){
  const err=E.validateShot(M(),shot);
  if(err){if(!remote)toast(ERR[err]||'Tir refusé');return false}
  if(G.vs==='net'&&!remote)netSend({t:'shot',s:shot,q:M().seq});
- {const tr=M().mode==='train';flick={x:tr?S.x:shot.x,y:tr?S.y:E.baseY(M().turn),a:Math.atan2(shot.dy,shot.dx),p:shot.power,t:performance.now()}}
- aim=null;
+ const tr0=M().mode==='train';if(!tr0)E.placeStriker(M(),shot.x);
+ flick={x:S.x,y:S.y,a:Math.atan2(shot.dy,shot.dx),p:shot.power,t:performance.now()};
+ aim=null;G.phase='flick';const fid=gid,force=shooterSkin().f;
  if(M().mode==='train'){G.hist.push(JSON.stringify({p:pieces.map(p=>[p.x,p.y,p.on]),shots:M().shots}));if(G.hist.length>30)G.hist.shift()}
- E.fire(M(),shot,shooterSkin().f);pocketIdx=[];stepN=0;acc=0;evBuf.length=0;G.phase='move';snd(.5,1400,.04);hud();return true}
-
+ hud();setTimeout(()=>{if(fid!==gid||!G||G.phase!=='flick')return;E.fire(M(),shot,force);pocketIdx=[];stepN=0;acc=0;evBuf.length=0;G.phase='move';SFX.flick(shot.power);hud()},FT.rel);
+ return true}
 function resolve(){
  const m=M(),before=m.turn,o=E.applyRules(m,pocketIdx);pocketIdx=[];G.phase='aim';
  if(m.mode==='train'&&m.winner<0){const x=S.on?S.x:0;E.placeStriker(m,x)}
