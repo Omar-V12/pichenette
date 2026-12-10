@@ -501,7 +501,10 @@ const NET={peer:null,role:null,conn:null,room:null,ok:false};
 const HOST={tickets:load('pich-tickets',[]),queue:[]};
 const ALPH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const rcode=n=>{let s='';const a=new Uint32Array(n);crypto.getRandomValues(a);for(const v of a)s+=ALPH[v%ALPH.length];return s};
-if(!P.room){P.room=rcode(6);persist()}
+// Salle fixe de ce site : les spectateurs n'ont rien à taper.
+const HOME_ROOM='pratika';
+const qRoom=(location.hash.match(/salle-([A-Za-z0-9]{4,12})/)||location.search.match(/[?&]salle=([A-Za-z0-9]{4,12})/)||[])[1];
+P.room=HOME_ROOM;
 const PID=r=>'pichenette-'+String(r).toLowerCase();
 const LOCAL=/[?&]net=local/.test(location.search);
 // Transport de test (même navigateur, deux onglets) avec la même interface que PeerJS.
@@ -568,7 +571,7 @@ function hostNext(){const c=HOST.queue.shift();if(!c){hostView();return}if(c.tic
 function hostStart(c){if(!c.open){hostNext();return}const seed=1+Math.floor(Math.random()*999999),mode=P.mode,ar=P.ar||0;
  const o={mode,vs:'net',ar,seed,names:[P.name,c.name],skins:[P.eq,'classic'],me:0};
  newMatch(o);G.conn=c;netSend({t:'start',mode,ar,seed,names:o.names,skins:o.skins});netBar()}
-const link=()=>location.href.split('#')[0].split('?')[0]+'#salle-'+P.room;
+const link=()=>location.href.split('#')[0].split('?')[0];
 function hostView(){show('vHost');hostOpen();renderHost();$('hLink').textContent=link()}
 function renderHost(){if($('vHost').hidden)return;
  $('hQueue').innerHTML=HOST.queue.length?HOST.queue.map((c,i)=>`<li><span class="k">${i+1}</span><span>${esc(c.name)}</span><small>${i?'attend':'prochain'}</small></li>`).join(''):'<li><span></span><small>Personne pour l\'instant</small><span></span></li>';
@@ -584,7 +587,7 @@ $('bCopy').onclick=()=>{const u=link();navigator.clipboard&&navigator.clipboard.
 
 // ---- invité ----
 function joinSt(txt,ok){const e=$('jSt');e.className='st '+(ok===true?'ok':ok===false?'err':'');e.lastElementChild.textContent=txt}
-function joinView(room){show('vJoin');if(room)$('jRoom').value=room;$('jRoom').hidden=!!$('jRoom').value;$('jName').value=P.name==='Joueur'?'':P.name;joinSt('')}
+function joinView(room){show('vJoin');$('jRoom').value=room||qRoom||HOME_ROOM;$('jRoom').hidden=true;$('jName').value=P.name==='Joueur'?'':P.name;joinSt('')}
 function joinGo(){const name=$('jName').value.trim().slice(0,24),code=$('jCode').value.trim().toUpperCase(),room=$('jRoom').value.trim();
  if(!name){joinSt('Entre ton pseudo',false);return}if(code.length!==4){joinSt('Le code fait 4 caractères',false);return}if(!room){$('jRoom').hidden=false;joinSt('Entre le nom de la salle',false);return}
  P.name=name.slice(0,14);persist();netClose();NET.role='guest';$('bGo').disabled=true;joinSt('Connexion à la salle…');
@@ -647,8 +650,7 @@ function renderRank(){const rows=BOTS.map(b=>({n:b[0],c:b[1],l:b[2]})).concat([{
  $('rank').innerHTML=rows.map((r,i)=>`<li class="${r.me?'me':''}"><span class="n">${i+1}</span><span class="av" style="background:linear-gradient(135deg,${r.me?'#e2683c,#9c2b16':'#4a5b6e,#1c242d'})">${esc(initials(r.n))}</span><span><b>${esc(r.n)}</b><small>${r.me?'Toi':'Rival IA'} · niveau ${r.l}</small></span><span class="c"><span class="coin"></span>${fmt(r.c)}</span></li>`).join('')}
 
 document.addEventListener('gesturestart',e=>e.preventDefault());
-const hm=location.hash.match(/^#salle-([A-Za-z0-9]{4,8})$/);
-if(hm)joinView(hm[1]);else home();requestAnimationFrame(loop);
+if(qRoom)joinView(qRoom);else home();requestAnimationFrame(loop);
 window.__T={get G(){return G},get NET(){return NET},HOST,fireShot,newTicket,hostView,M:()=>G&&G.m};
 }
 </script>
