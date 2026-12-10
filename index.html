@@ -236,10 +236,10 @@ const fmt=n=>Math.round(n).toLocaleString('fr-FR');
 
 // ===== données de jeu =====
 const AR=[
- {name:'Quai de Dakar',fee:100,lvl:1,bg:['#5a2410','#1a0905'],frame:['#8a4b22','#4a230e'],surf:'wood',wood:['#f0d3a0','#d9a867'],line:'#5a2d14',acc:'#d0213a',sd:2.6,chest:0},
- {name:'Marché de Guangzhou',fee:500,lvl:2,bg:['#6a0f18','#1a0507'],frame:['#a3161f','#5e0b10'],surf:'wood',wood:['#f6e2bf','#e2bf8a'],line:'#6b1a12',acc:'#1f8a5b',sd:1.7,chest:1},
- {name:'Toits de Paris',fee:2500,lvl:4,bg:['#263445','#0a0f15'],frame:['#4a5b6e','#1c242d'],surf:'marble',line:'#2a2a2a',acc:'#c8102e',sd:1.0,chest:2},
- {name:"Lagune d'Abidjan",fee:10000,lvl:6,bg:['#0f4a3a','#04140f'],frame:['#5b3417','#2c170a'],surf:'wood',wood:['#d9a874','#b07a45'],line:'#3a1d0b',acc:'#f2a516',sd:.55,chest:2}];
+ {name:'Terrasse de Barcelone',fee:100,lvl:1,bg:['#7a3a12','#1c0b04'],frame:['#b5652a','#5e2f10'],surf:'wood',wood:['#f3dbb0','#dcb176'],line:'#5a2d14',acc:'#d0213a',sd:2.6,chest:0},
+ {name:'Toits de Paris',fee:500,lvl:2,bg:['#263445','#0a0f15'],frame:['#4a5b6e','#1c242d'],surf:'marble',line:'#2a2a2a',acc:'#c8102e',sd:1.7,chest:1},
+ {name:'Club de Londres',fee:2500,lvl:4,bg:['#173a2c','#06120d'],frame:['#5a2a1c','#2a120b'],surf:'wood',wood:['#e6c79a','#c69a63'],line:'#3a1d0b',acc:'#1f5f3f',sd:1.0,chest:2},
+ {name:'Skyline de Hong Kong',fee:10000,lvl:6,bg:['#3a0f4a','#0a0414'],frame:['#22222a','#0c0c10'],surf:'marble',line:'#1a1a1a',acc:'#e0115f',sd:.55,chest:2}];
 const GOLD={name:'Coup en or',bg:['#6a4a08','#1a1203'],frame:['#d8aa36','#7a5a12'],surf:'marble',line:'#5a4610',acc:'#d8aa36',sd:0};
 const SK=[
  {id:'classic',name:'Classique',price:0,f:1,v:2},{id:'wax',name:'Wax',price:600,f:1,v:3},
@@ -349,21 +349,40 @@ const blocked=()=>E.blocked(pieces);
 // ===== main qui donne la pichenette (dessin original, vectoriel) =====
 let flick=null;
 function drawHand(x,y,ang,gap,ext,alpha){
- ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(ang);ctx.translate(-S.r-gap,0);ctx.scale(1.45,1.45);
- const fl=1.4+ext*3.2,sk='#c68a5a',sd='#8e5a34',hl='#e6b48a';
- // ombre portée
- ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(-fl-3.6+.4,.6,4.4,3.6,0,0,7);ctx.fill();
- // poing
- const g=ctx.createLinearGradient(0,-3.4,0,3.4);g.addColorStop(0,hl);g.addColorStop(1,sd);
- ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(-fl-7.4,-3.3,7,6.6,2.6);ctx.fill();
- ctx.strokeStyle='rgba(70,35,15,.55)';ctx.lineWidth=.16;ctx.stroke();
+ // Main droite vue de dessus. +x = direction du tir, le bout de l'index arrive en x=0.
+ ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(ang);ctx.translate(-S.r-gap,0);ctx.scale(1.1,1.1);
+ const SK={hi:'#ffe2cc',mid:'#f1c19c',lo:'#cf9472',dk:'#a8694c',line:'rgba(120,60,35,.35)'};
+ // segment arrondi ombré comme un cylindre
+ const cap=(x1,y1,x2,y2,w,c)=>{const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy)||1,nx=-dy/l*w/2,ny=dx/l*w/2;
+  const g=ctx.createLinearGradient(x1+nx,y1+ny,x1-nx,y1-ny);g.addColorStop(0,c?c[0]:SK.lo);g.addColorStop(.35,c?c[1]:SK.hi);g.addColorStop(.7,c?c[2]:SK.mid);g.addColorStop(1,c?c[3]:SK.dk);
+  ctx.strokeStyle=g;ctx.lineWidth=w;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()};
+ const nail=(tx,ty,a,w)=>{ctx.save();ctx.translate(tx,ty);ctx.rotate(a);const g=ctx.createLinearGradient(0,-w/2,0,w/2);g.addColorStop(0,'#fff3ec');g.addColorStop(1,'#e9b9a6');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(-w*.45,0,w*.5,w*.36,0,0,7);ctx.fill();ctx.strokeStyle='rgba(150,80,60,.35)';ctx.lineWidth=.06;ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(-w*.5,-w*.12,w*.22,w*.08,0,0,7);ctx.fill();ctx.restore()};
+ // ombre portée douce
+ ctx.save();ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=14*dpr;ctx.shadowOffsetY=4*dpr;ctx.fillStyle='rgba(0,0,0,.25)';
+ ctx.beginPath();ctx.ellipse(-12,1.6,9.5,5.2,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(-26,1.8,9,3.8,0,0,7);ctx.fill();ctx.restore();
+ // avant-bras et poignet
+ cap(-40,2,-16,1.6,7.4);
+ // dos de la main
+ ctx.save();const bg=ctx.createLinearGradient(0,-3.6,0,6.4);bg.addColorStop(0,SK.lo);bg.addColorStop(.3,SK.hi);bg.addColorStop(.75,SK.mid);bg.addColorStop(1,SK.dk);
+ ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(-16.5,-2.2);ctx.bezierCurveTo(-12,-3.6,-7,-3.4,-4.6,-2.2);ctx.lineTo(-4.4,5.6);ctx.bezierCurveTo(-7.5,6.8,-12.5,6.4,-16.5,5.2);ctx.closePath();ctx.fill();
+ ctx.strokeStyle=SK.line;ctx.lineWidth=.08;ctx.stroke();
+ // tendons légers
+ ctx.strokeStyle='rgba(255,240,230,.35)';ctx.lineWidth=.22;for(const t of[-1.2,1,3.1]){ctx.beginPath();ctx.moveTo(-14.5,t*.6+1);ctx.quadraticCurveTo(-9,t+.2,-5.2,t*1.05);ctx.stroke()}
+ ctx.restore();
+ // doigts repliés (majeur, annulaire, auriculaire) : phalanges vues de dessus
+ const fing=[[1.9,2.1],[3.8,1.95],[5.5,1.7]];
+ for(const[fy,w]of fing){cap(-5.2,fy,-2.6,fy+.1,w);ctx.strokeStyle=SK.line;ctx.lineWidth=.07;ctx.beginPath();ctx.moveTo(-3.6,fy-w*.42);ctx.lineTo(-3.6,fy+w*.42);ctx.stroke()}
  // jointures
- ctx.strokeStyle='rgba(70,35,15,.35)';for(const k of[-1.4,0,1.4]){ctx.beginPath();ctx.moveTo(-fl-1.6,k-.5);ctx.lineTo(-fl-.7,k-.5);ctx.stroke()}
- // index (replié puis détendu)
- ctx.fillStyle=sk;ctx.beginPath();ctx.roundRect(-fl-1,-.85,fl+1,1.7,.85);ctx.fill();ctx.stroke();
- ctx.fillStyle='#f3d3b8';ctx.beginPath();ctx.ellipse(-.55,0,.45,.6,0,0,7);ctx.fill();
- // pouce qui retient l'index
- if(ext<.5){ctx.fillStyle=g;ctx.beginPath();ctx.roundRect(-fl-.4,.5,1.6,2.6,.8);ctx.fill();ctx.strokeStyle='rgba(70,35,15,.55)';ctx.stroke()}
+ for(const[fy]of fing.concat([[0]])){const g=ctx.createRadialGradient(-5.1,fy-.3,.1,-5.1,fy,1.1);g.addColorStop(0,'rgba(255,245,235,.7)');g.addColorStop(1,'rgba(255,245,235,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(-5.1,fy,1.1,0,7);ctx.fill()}
+ // index : replié (ext 0) puis détendu (ext 1)
+ const tip=-2.4+ext*2.4;
+ if(ext<.15){cap(-5.2,0,-2.6,0,2.15);nail(-2.2,0,0,1.5)}
+ else{cap(-5.2,0,tip-.2,0,2.1);ctx.strokeStyle=SK.line;ctx.lineWidth=.07;for(const k of[.36,.7]){const xx=-5.2+(tip+5.2)*k;ctx.beginPath();ctx.moveTo(xx,-.85);ctx.lineTo(xx,.85);ctx.stroke()}nail(tip+.25,0,0,1.5)}
+ // pouce : vient du bord gauche, sa pulpe retient l'ongle de l'index tant qu'il est chargé
+ const th=ext<.5?{x:-2.4,y:-1.1}:{x:-5.4,y:-3.3};
+ cap(-14,-2.6,-8.5,-3.6,2.6);cap(-8.5,-3.6,th.x,th.y,2.3);nail(th.x+.15,th.y,Math.atan2(th.y+3.6,th.x+8.5),1.6);
  ctx.restore()}
 function draw(){
  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);if(!G)return;
