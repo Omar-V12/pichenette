@@ -146,9 +146,10 @@ h2{font-size:18px;margin:18px 4px 8px}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;filter:drop-shadow(0 16px 26px rgba(0,0,0,.6))}
 .toast{position:absolute;left:50%;bottom:1.2%;transform:translateX(-50%);background:rgba(20,10,5,.85);border:1px solid var(--line);padding:6px 16px;border-radius:999px;font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 .toast.show{opacity:1}
-.track{position:relative;height:50px;margin:12px auto 0;width:min(100%,calc(100dvh - 250px));max-width:100%;border-radius:25px;background:linear-gradient(#7a4a26,#4a2a12);box-shadow:inset 0 3px 8px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.15);touch-action:none}
+html.ingame,html.ingame body{overflow:hidden;overscroll-behavior:none;touch-action:none}
+.track{position:relative;height:60px;margin:12px auto 0;width:min(calc(100% - 44px),calc(100dvh - 250px));max-width:100%;border-radius:25px;background:linear-gradient(#7a4a26,#4a2a12);box-shadow:inset 0 3px 8px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.15);touch-action:none}
 .track::before{content:"";position:absolute;left:25px;right:25px;top:50%;height:3px;background:rgba(0,0,0,.35);border-radius:2px}
-.knob{position:absolute;top:3px;left:0;width:44px;height:44px;border-radius:50%;pointer-events:none}
+.knob{position:absolute;top:8px;left:0;width:44px;height:44px;border-radius:50%;pointer-events:none}
 .ctrl{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:wrap}
 .ctrl button{min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:700;padding:0 16px}
 .ctrl button[aria-pressed=true]{background:var(--ink);color:#2a140a}
@@ -611,7 +612,14 @@ $('bGo').onclick=()=>{audio();joinGo()};
 $('jCode').addEventListener('keydown',e=>{if(e.key==='Enter')joinGo()});
 
 // ===== écrans =====
-function show(id){for(const v of['vHome','vGame','vShop','vRank','vHost','vJoin'])$(v).hidden=v!==id;window.scrollTo(0,0)}
+function show(id){for(const v of['vHome','vGame','vShop','vRank','vHost','vJoin'])$(v).hidden=v!==id;window.scrollTo(0,0);
+ document.documentElement.classList.toggle('ingame',id==='vGame');
+ if(id==='vGame'&&!inGameState){try{history.pushState({g:1},'');inGameState=true}catch(e){}}else if(id!=='vGame')inGameState=false}
+let inGameState=false;
+// Un geste « retour » pendant la partie ouvre le menu au lieu de quitter la page
+window.addEventListener('popstate',()=>{if(G&&!$('vGame').hidden){try{history.pushState({g:1},'')}catch(e){}if($('ov').hidden)$('bPause').click()}});
+// Bloque le défilement et les gestes du navigateur sur le plateau et la glissière
+for(const el of[$('track'),cv])for(const ev of['touchstart','touchmove'])el.addEventListener(ev,e=>{if(e.cancelable)e.preventDefault()},{passive:false});
 function home(){const A=AR[P.ar]||AR[0];document.body.style.setProperty('--bg1',A.bg[0]);document.body.style.setProperty('--bg2',A.bg[1]);show('vHome');renderHome()}
 function renderHome(){
  $('pname').value=P.name;$('hAv').textContent=initials(P.name);$('hLvl').textContent='Niveau '+lvl();$('hXp').style.width=(P.xp%120)/1.2+'%';$('hCoins').textContent=fmt(P.coins);
