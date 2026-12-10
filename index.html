@@ -225,7 +225,7 @@ html.ingame,html.ingame body{overflow:hidden;overscroll-behavior:none;touch-acti
 {
 // ===== moteur partagé (engine.js, le même code que le serveur) =====
 const E=window.PE,K=E.C;
-const H=K.H,T=K.T,PR=K.PR,BASE=K.BASE,BL=K.BL,DT=K.DT,MAXPULL=24,AIM_DEAD=3;
+const H=K.H,T=K.T,PR=K.PR,BASE=K.BASE,BL=K.BL,DT=K.DT,MAXPULL=18,AIM_DEAD=2.2;
 const PK=E.POCKETS;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -561,9 +561,12 @@ cv.addEventListener('pointermove',e=>{const p=toBoard(e);
  if(drag){drag.p.x=Math.max(-H+drag.p.r,Math.min(H-drag.p.r,p.x+drag.ox));drag.p.y=Math.max(-H+drag.p.r,Math.min(H-drag.p.r,p.y+drag.oy));return}
  if(aim&&!aim.ai){const dx=S.x-p.x,dy=S.y-p.y,l=Math.hypot(dx,dy);aim.fx=p.x;aim.fy=p.y;
   // zone morte : rien tant que le doigt n'a pas reculé de ~3 unités
-  if(l<AIM_DEAD){aim.pow=0;return}
+  // puissance : exactement comme avant
+  aim.pow=l<1.2?0:Math.min(1,(l-1.2)/MAXPULL);
+  // direction : ignorée tant que le doigt est collé au palet (zone où elle s'affole)
+  if(l<AIM_DEAD){if(aim.a==null)aim.pow=0;if(G.vs==='net')netAim();return}
   // lissage de l'angle : faible près du palet (doigt imprécis), plus réactif quand on tire loin
-  aim.ta=Math.atan2(dy,dx);if(aim.a==null)aim.a=aim.ta;aim.l=l;aimTick();aim.pow=Math.min(1,(l-AIM_DEAD)/MAXPULL);if(G.vs==='net')netAim();return}
+  aim.ta=Math.atan2(dy,dx);if(aim.a==null)aim.a=aim.ta;aim.l=l;aimTick();if(G.vs==='net')netAim();return}
  if(place)moveX(p.x)});
 function endPtr(){if(aim&&!aim.ai){if(aim.pow>.02)fire(aim.d,aim.pow);else if(G&&G.vs==='net')netSend({t:'aim',x:S.x,p:0});aim=null}drag=null;place=false}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',()=>{if(aim&&!aim.ai)aim=null;drag=null;place=false});
