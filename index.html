@@ -520,7 +520,8 @@ class FakePeer extends Ev2{constructor(id){super();this.id=id||'anon-'+rcode(8);
  connect(id){const cid=rcode(8),c=this.cs[cid]=new FakeConn(this.bc,this.id,id,cid);this.bc.postMessage({to:id,from:this.id,cid,k:'conn'});
   setTimeout(()=>{if(!c.open)this.emit('error',{type:'peer-unavailable'})},1500);return c}
  destroy(){this.bc.close()}}
-const mkPeer=id=>LOCAL?new FakePeer(id):new window.Peer(id,{debug:0});
+const ICE={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478','stun:stun.miwifi.com:3478']},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]};
+const mkPeer=id=>LOCAL?new FakePeer(id):new window.Peer(id,{debug:0,config:ICE});
 function netSend(o){const c=NET.role==='host'?(G&&G.conn):NET.conn;if(c&&c.open)try{c.send(o)}catch(e){}}
 function netClose(){try{NET.conn&&NET.conn.close()}catch(e){}try{NET.peer&&NET.peer.destroy()}catch(e){}NET.peer=NET.conn=null;NET.role=null}
 let lastAim=0;
@@ -591,9 +592,9 @@ function joinView(room){show('vJoin');$('jRoom').value=room||qRoom||HOME_ROOM;$(
 function joinGo(){const name=$('jName').value.trim().slice(0,24),code=$('jCode').value.trim().toUpperCase(),room=$('jRoom').value.trim();
  if(!name){joinSt('Entre ton pseudo',false);return}if(code.length!==4){joinSt('Le code fait 4 caractères',false);return}if(!room){$('jRoom').hidden=false;joinSt('Entre le nom de la salle',false);return}
  P.name=name.slice(0,14);persist();netClose();NET.role='guest';$('bGo').disabled=true;joinSt('Connexion à la salle…');
- const pr=mkPeer();NET.peer=pr;let done=false;const to=setTimeout(()=>{if(!done){joinSt("Salle introuvable : l'hôte n'est pas en ligne",false);$('bGo').disabled=false;netClose()}},15000);
- pr.on('error',e=>{if(done)return;clearTimeout(to);joinSt(e&&e.type==='peer-unavailable'?"Salle introuvable : l'hôte n'est pas en ligne":'Problème de connexion',false);$('bGo').disabled=false});
- pr.on('open',()=>{const c=pr.connect(PID(room),{reliable:true});NET.conn=c;
+ const pr=mkPeer();NET.peer=pr;let done=false,srv=false;const to=setTimeout(()=>{if(!done){joinSt(srv?'Étape 2 bloquée : serveur joint, mais la connexion directe avec l\'hôte échoue (réseau/VPN)':'Étape 1 bloquée : serveur de connexion injoignable depuis ce téléphone',false);$('bGo').disabled=false;netClose()}},20000);
+ pr.on('error',e=>{if(done)return;clearTimeout(to);const t=e&&e.type;joinSt(t==='peer-unavailable'?'Salle fermée : ouvre « Ma salle » sur le PC':'Erreur : '+(t||'réseau'),false);$('bGo').disabled=false});
+ pr.on('open',()=>{srv=true;joinSt('Étape 1 OK : serveur joint. Connexion à l\'hôte…');const c=pr.connect(PID(room),{reliable:true});NET.conn=c;c.on('error',e=>joinSt('Erreur connexion : '+(e&&e.type||'?'),false));
   c.on('open',()=>{done=true;clearTimeout(to);c.send({t:'join',name,code});joinSt('Vérification du code…')});
   c.on('data',d=>guestMsg(d));
   c.on('close',()=>{$('bGo').disabled=false;if(G&&G.vs==='net'&&G.phase!=='over'){G.phase='over';$('ovCard').innerHTML=`<h2>Connexion perdue</h2><p>La partie est interrompue.</p><div class="btns"><button data-menu>Accueil</button></div>`;$('ov').hidden=false}})})}
