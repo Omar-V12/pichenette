@@ -298,7 +298,7 @@ let acc=0,stepN=0,pocketIdx=[];const evBuf=[];
 const M=()=>G.m;
 const left=t=>E.left(pieces,t);
 const shooterSkin=()=>skin(G.skins[M().turn]);
-const visLvl=()=>G.m.mode==='train'?4:shooterSkin().v;
+const visLvl=()=>G.m.mode==='train'||G.vs==='net'?4:shooterSkin().v;
 
 // plateau pré-rendu
 function buildBoard(){
@@ -353,7 +353,7 @@ function draw(){
  for(const p of pieces)if(p.on&&p!==S)drawPiece(p);
  if(!S.on)return;
  if((G.phase==='aim'||G.phase==='ai')&&!editMode){const bad=blocked(),t=performance.now()/400;circ(ctx,S.x,S.y,S.r+.5+Math.sin(t)*.15);ctx.strokeStyle=bad?'rgba(208,33,58,.95)':'rgba(255,255,255,.75)';ctx.lineWidth=.22;ctx.stroke()}
- if(aim&&aim.pow>0){const d=aim.d,pw=aim.pow,lv=aim.ai?1:visLvl();
+ if(aim&&aim.pow>0){const d=aim.d,pw=aim.pow,lv=aim.ai?(G.vs==='net'?4:1):visLvl();
   if(!aim.ai){ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=.14;ctx.beginPath();ctx.moveTo(S.x,S.y);ctx.lineTo(aim.fx,aim.fy);ctx.stroke()}
   ctx.setLineDash([.7,.6]);ctx.lineWidth=.18;ctx.strokeStyle='rgba(255,255,255,.95)';
   if(lv<3){const L=lv===1?12:22;ctx.beginPath();ctx.moveTo(S.x,S.y);ctx.lineTo(S.x+d.x*L,S.y+d.y*L);ctx.stroke()}
