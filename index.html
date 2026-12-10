@@ -225,7 +225,7 @@ html.ingame,html.ingame body{overflow:hidden;overscroll-behavior:none;touch-acti
 {
 // ===== moteur partagé (engine.js, le même code que le serveur) =====
 const E=window.PE,K=E.C;
-const H=K.H,T=K.T,PR=K.PR,BASE=K.BASE,BL=K.BL,DT=K.DT,MAXPULL=18;
+const H=K.H,T=K.T,PR=K.PR,BASE=K.BASE,BL=K.BL,DT=K.DT,MAXPULL=24,AIM_DEAD=3;
 const PK=E.POCKETS;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -444,7 +444,7 @@ function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;
  if(G&&G.phase==='move'){acc+=dt;let n=0,moving=true;
   while(acc>=DT&&n<1500){moving=E.step(pieces,evBuf,stepN++);acc-=DT;n++;if(!moving)break}
   sounds();if(!moving||!E.isMoving(pieces)){acc=0;resolve()}else if(stepN>=K.MAX_STEPS){for(const p of pieces){p.vx=0;p.vy=0}acc=0;resolve()}}
- if(!$('vGame').hidden)draw();requestAnimationFrame(loop)}
+ if(!$('vGame').hidden){aimTick();draw()}requestAnimationFrame(loop)}
 
 // ===== partie =====
 let gid=0;
@@ -549,6 +549,8 @@ $('bPause').onclick=()=>{const md=M().mode,r=md==='gold'?'Un seul tir. Chaque di
 $('bTicket').onclick=()=>{$('ovCard').innerHTML=`<h2>Nouveau ticket</h2><p>Pseudo du spectateur</p><input class="fld" id="ovName" maxlength="24" placeholder="Pseudo TikTok"><div class="btns"><button data-tk>Créer le code</button><button class="alt" data-resume>Fermer</button></div>`;$('ov').hidden=false;setTimeout(()=>$('ovName').focus(),50)};
 
 // ===== saisie tactile =====
+function aimTick(){if(!aim||aim.ai||aim.ta==null)return;let da=aim.ta-aim.a;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
+ const k=Math.min(.5,.16+((aim.l||AIM_DEAD)-AIM_DEAD)/MAXPULL*.45);aim.a+=Math.abs(da)<.0005?da:da*k;aim.d={x:Math.cos(aim.a),y:Math.sin(aim.a)}}
 function toBoard(e){const r=cv.getBoundingClientRect(),f=G&&G.flip?-1:1;return{x:f*(e.clientX-r.left-r.width/2)/(r.width/(2*T)),y:f*(e.clientY-r.top-r.height/2)/(r.width/(2*T))}}
 const tol=()=>Math.max(1.4,24/sc);
 cv.addEventListener('pointerdown',e=>{audio();if(!human())return;const p=toBoard(e);cv.setPointerCapture(e.pointerId);
@@ -557,7 +559,11 @@ cv.addEventListener('pointerdown',e=>{audio();if(!human())return;const p=toBoard
  place=true;moveX(p.x)});
 cv.addEventListener('pointermove',e=>{const p=toBoard(e);
  if(drag){drag.p.x=Math.max(-H+drag.p.r,Math.min(H-drag.p.r,p.x+drag.ox));drag.p.y=Math.max(-H+drag.p.r,Math.min(H-drag.p.r,p.y+drag.oy));return}
- if(aim&&!aim.ai){const dx=S.x-p.x,dy=S.y-p.y,l=Math.hypot(dx,dy);aim.fx=p.x;aim.fy=p.y;if(l<1.2){aim.pow=0;return}aim.d={x:dx/l,y:dy/l};aim.pow=Math.min(1,(l-1.2)/MAXPULL);if(G.vs==='net')netAim();return}
+ if(aim&&!aim.ai){const dx=S.x-p.x,dy=S.y-p.y,l=Math.hypot(dx,dy);aim.fx=p.x;aim.fy=p.y;
+  // zone morte : rien tant que le doigt n'a pas reculé de ~3 unités
+  if(l<AIM_DEAD){aim.pow=0;return}
+  // lissage de l'angle : faible près du palet (doigt imprécis), plus réactif quand on tire loin
+  aim.ta=Math.atan2(dy,dx);if(aim.a==null)aim.a=aim.ta;aim.l=l;aimTick();aim.pow=Math.min(1,(l-AIM_DEAD)/MAXPULL);if(G.vs==='net')netAim();return}
  if(place)moveX(p.x)});
 function endPtr(){if(aim&&!aim.ai){if(aim.pow>.02)fire(aim.d,aim.pow);else if(G&&G.vs==='net')netSend({t:'aim',x:S.x,p:0});aim=null}drag=null;place=false}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',()=>{if(aim&&!aim.ai)aim=null;drag=null;place=false});
